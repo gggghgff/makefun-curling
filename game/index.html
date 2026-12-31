@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>冰壶大作战 · Curling</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#0b1626; --panel:#12233c; --panel2:#182f4f; --line:#27466e;
+    --text:#eef5ff; --muted:#9db6d4; --red:#e8452c; --yellow:#f6b90c;
+    --accent:#35c4e8; --good:#3ddc84;
+  }
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    background:radial-gradient(1200px 700px at 50% -10%,#1d3a5f 0%,var(--bg) 60%);
+    color:var(--text); min-height:100vh; padding:14px 10px 28px;
+  }
+  .wrap{max-width:560px;margin:0 auto}
+  header{text-align:center;margin-bottom:10px}
+  h1{font-size:28px;letter-spacing:2px}
+  h1 .ice{color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px;margin-top:3px}
+  .board{
+    display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch;margin-bottom:8px;
+  }
+  .team{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;text-align:center}
+  .team.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(53,196,232,.35)}
+  .team .name{font-size:14px;font-weight:700}
+  .team .name i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+  .team.red .name i{background:var(--red)} .team.yellow .name i{background:var(--yellow)}
+  .team .score{font-size:34px;font-weight:800;line-height:1.1}
+  .team .stones{font-size:11px;color:var(--muted);letter-spacing:2px;min-height:15px}
+  .mid{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+  .mid .end{font-size:15px;font-weight:700}
+  .mid .turn{font-size:12px;color:var(--muted);margin-top:2px}
+  .msg{
+    background:linear-gradient(90deg,rgba(53,196,232,.18),rgba(53,196,232,.05));
+    border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:14px;
+    text-align:center;margin-bottom:8px;min-height:40px;display:flex;align-items:center;justify-content:center;
+  }
+  .stage{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.5);border:1px solid #33567f}
+  canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;background:#dceefb}
+  .controls{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
+  .row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .row:last-child{margin-bottom:0}
+  .label{font-size:13px;color:var(--muted);width:44px;flex:none}
+  .seg{display:flex;flex:1;background:var(--panel2);border-radius:10px;padding:3px;gap:3px}
+  .seg button{
+    flex:1;border:0;background:transparent;color:var(--muted);font-size:14px;padding:8px 2px;
+    border-radius:8px;cursor:pointer;font-family:inherit;
+  }
+  .seg button.on{background:var(--accent);color:#04222e;font-weight:700}
+  input[type=range]{flex:1;accent-color:var(--accent);height:28px}
+  .pval{width:52px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+  .bigbtns{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+  button.act{
+    border:0;border-radius:12px;padding:14px 8px;font-size:17px;font-weight:800;cursor:pointer;
+    font-family:inherit;transition:transform .06s,filter .15s;user-select:none;-webkit-user-select:none;
+  }
+  button.act:active{transform:scale(.97)}
+  button.act:disabled{opacity:.38;cursor:not-allowed}
+  #throwBtn{background:linear-gradient(180deg,#ff6a4d,#d93a20);color:#fff}
+  #sweepBtn{background:linear-gradient(180deg,#ffd34d,#eda400);color:#3a2700;touch-action:none}
+  #sweepBtn.sweeping{filter:brightness(1.25)}
+  .tools{display:flex;gap:8px;align-items:center}
+  .tools select,.tools button{
+    background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;
+    padding:8px 10px;font-size:13px;font-family:inherit;cursor:pointer;
+  }
+  .tools .spacer{flex:1}
+  .help{color:var(--muted);font-size:13px;line-height:1.75;margin-top:12px;background:rgba(18,35,60,.65);
+    border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .help b{color:var(--text)}
+  footer{text-align:center;color:#5f7896;font-size:12px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🥌 冰壶<span class="ice">大作战</span></h1>
+    <div class="sub">你（红队）对阵 AI（黄队）· 每局每队 8 壶 · 离线单文件版</div>
+  </header>
+
+  <div class="board">
+    <div class="team red" id="teamRed">
+      <div class="name"><i></i>红队 · 你</div>
+      <div class="score" id="scoreRed">0</div>
+      <div class="stones" id="stonesRed"></div>
+    </div>
+    <div class="mid">
+      <div class="end" id="endInfo">第 1 / 4 局</div>
+      <div class="turn" id="turnInfo">准备投壶</div>
+    </div>
+    <div class="team yellow" id="teamYellow">
+      <div class="name"><i></i>黄队 · AI</div>
+      <div class="score" id="scoreYellow">0</div>
+      <div class="stones" id="stonesYellow"></div>
+    </div>
+  </div>
+
+  <div class="msg" id="msg">在冰面上按住拖动瞄准，松开锁定，再点「投壶」。</div>
+
+  <div class="stage"><canvas id="game" width="480" height="800"></canvas></div>
+
+  <div class="controls">
+    <div class="row">
+      <div class="label">旋转</div>
+      <div class="seg" id="curlSeg">
+        <button data-curl="-1">↩ 左旋</button>
+        <button data-curl="0" class="on">直行</button>
+        <button data-curl="1">右旋 ↪</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="label">力度</div>
+      <input type="range" id="power" min="15" max="90" value="36" step="1">
+      <div class="pval"><span id="powerVal">36</span>%</div>
+    </div>
+    <div class="row bigbtns">
+      <button class="act" id="throwBtn">投 壶</button>
+      <button class="act" id="sweepBtn" disabled>🧹 按住擦冰</button>
+    </div>
+    <div class="row tools">
+      <label style="font-size:13px;color:var(--muted)">局数
+        <select id="endsSel">
+          <option value="2">2 局</option>
+          <option value="4" selected>4 局</option>
+          <option value="6">6 局</option>
+          <option value="8">8 局</option>
+        </select>
+      </label>
+      <div class="spacer"></div>
+      <button id="soundBtn">🔊 音效开</button>
+      <button id="restartBtn">↻ 重新开始</button>
+    </div>
+  </div>
+
+  <div class="help">
+    <b>玩法</b>：① 在冰面上<b>按住拖动</b>瞄准（拖动方向=出壶方向，拖得越长力度越大），虚线是预测轨迹，✕ 是预计停点；也可拖动「力度」滑杆、← → 微调方向。
+    ② 选<b>旋转</b>让壶在滑行中向左/右弧线弯曲（curl），瞄准时要预留提前量。
+    ③ 点<b>投壶</b>（或空格）。壶滑行时<b>按住冰面 / 擦冰按钮 / S 键</b>擦冰：摩擦减小、壶滑得更远且更直。
+    ④ 双方轮流投壶，每局每队 8 壶。壶未过<b>前掷线（红线）</b>、滑出边线或底线即出局；前 5 壶有<b>自由防守区</b>保护，不能把对方守卫壶直接击出。
+    ⑤ 一局投完后，离圆心最近的壶所在队伍得分，得分=其壶中比对方最近壶更靠近圆心的数量（须在大本营内）。总分高者胜，平局加赛一局。
+  </div>
+  <footer>纯 HTML / CSS / JavaScript · 无外部资源 · 断网可玩</footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   冰壶大作战 — 单文件游戏
+   结构：常量与状态 / 冰面预渲染 / 物理 / AI / 渲染 / 输入 / 流程
+   ============================================================ */
+
+// ---------- 常量 ----------
+const W = 480, H = 800;
+const SHEET = { left: 54, right: 426, top: 34, bottom: 772 };
+const CENTER_X = 240;
+const HOUSE = { x: 240, y: 170, r: 74 };          // 大本营外圈半径
+const TEE_Y = 170, BACK_Y = 96, HOG_Y = 332;       // 中心线 / 底线 / 前掷线
+const START = { x: 240, y: 692 };                  // 出壶点
+const STONE_R = 14;
+const FRICTION = 55;                               // 冰面摩擦减速度 px/s^2
+const CURL_ACCEL = 9;                              // 旋转侧向加速度 px/s^2
+const RESTITUTION = 0.92;                          // 碰撞弹性
+const STONES_PER_TEAM = 8;
+const TEAMS = {
+  red:    { key:"red",    name:"红队", color:"#e8452c", dark:"#a82a16" },
+  yellow: { key:"yellow", name:"黄队", color:"#f6b90c", dark:"#b98400" }
+};
+
+// ---------- 状态 ----------
+const state = {
+  phase: "aim",            // aim | sliding | aiAim | endDone | gameOver
+  stones: [],              // {id,team,x,y,vx,vy,spin,rot,active,thrown,collided,speckles}
+  scores: { red: 0, yellow: 0 },
+  end: 1, totalEnds: 4,
+  throwIndex: 0,           // 本局已投总数 0..16
+  firstThrower: "red",     // 本局先手（对方为后手 hammer）
+  currentTeam: "red",
+  aimAngle: -Math.PI / 2,  // 瞄准角（弧度，-90° 为正上方）
+  aimPower: 36,            // 力度 %
+  curl: 0,                 // -1 左旋 / 0 直行 / 1 右旋
+  sweeping: false,
+  movingStone: null,
+  snapshot: null,          // 自由防守区判定用快照
+  fgzGuards: [],
+  aiPlan: null,
+  message: "",
+  sound: true,
+  nextId: 1
+};
+
+// ---------- DOM ----------
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+const msgEl = $("msg"), throwBtn = $("throwBtn"), sweepBtn = $("sweepBtn");
+const powerInput = $("power"), powerVal = $("powerVal");
+
+// ---------- 工具 ----------
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const other = t => (t === "red" ? "yellow" : "red");
+function setMsg(t) { state.message = t; msgEl.textContent = t; }
+
+// 确定性伪随机（冰面纹理、壶面斑点每次一致）
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+// ---------- 音效（WebAudio 合成，无外部文件） ----------
+let audioCtx = null;
+function beep(freq, dur, gain, type) {
+  if (!state.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* 无音频环境时静默 */ }
+}
+const sndThrow = () => beep(220, 0.18, 0.05, "triangle");
+const sndHit = v => { beep(900 + v * 4, 0.07, clamp(v / 900, 0.02, 0.16), "square"); if (navigator.vibrate) navigator.vibrate(12); };
+const sndScore = () => { beep(660, 0.14, 0.07); setTimeout(() => beep(880, 0.2, 0.07), 130); };
+
+// ---------- 冰面预渲染 ----------
+const iceCanvas = document.createElement("canvas");
+iceCanvas.width = W; iceCanvas.height = H;
+(function renderIce() {
+  const c = iceCanvas.getContext("2d");
+  // 场外
+  const bg = c.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#16324f"); bg.addColorStop(1, "#0e2238");
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  // 冰面
+  const ice = c.createLinearGradient(SHEET.left, 0, SHEET.right, 0);
+  ice.addColorStop(0, "#cfe7f7"); ice.addColorStop(0.5, "#eef7fe"); ice.addColorStop(1, "#c9e2f4");
+  c.fillStyle = ice;
+  c.beginPath(); c.roundRect(SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 16); c.fill();
+  // 冰面纵向光泽带
+  c.save(); c.beginPath(); c.roundRect(SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 16); c.clip();
+  const sheen = c.createLinearGradient(0, 0, W, H);
+  sheen.addColorStop(0, "rgba(255,255,255,.35)"); sheen.addColorStop(0.45, "rgba(255,255,255,0)");
+  sheen.addColorStop(0.75, "rgba(140,190,230,.18)"); sheen.addColorStop(1, "rgba(255,255,255,.25)");
+  c.fillStyle = sheen; c.fillRect(SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top);
+  // 鹅卵石冰点纹理
+  const r = rng(20261231);
+  for (let i = 0; i < 2600; i++) {
+    const x = SHEET.left + r() * (SHEET.right - SHEET.left);
+    const y = SHEET.top + r() * (SHEET.bottom - SHEET.top);
+    c.fillStyle = r() > 0.5 ? "rgba(255,255,255,.5)" : "rgba(120,170,215,.28)";
+    c.beginPath(); c.arc(x, y, 0.6 + r() * 1.1, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+  // 大本营（house）：蓝-白-红-白同心圆
+  const rings = [[74, "#2f6fd0"], [54, "#f4f9fd"], [36, "#d63a2a"], [18, "#f4f9fd"]];
+  for (const [rad, col] of rings) {
+    c.fillStyle = col; c.beginPath(); c.arc(HOUSE.x, HOUSE.y, rad, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "rgba(20,50,90,.18)"; c.lineWidth = 1; c.stroke();
+  }
+  c.fillStyle = "#d63a2a"; c.beginPath(); c.arc(HOUSE.x, HOUSE.y, 4, 0, Math.PI * 2); c.fill();
+  // 线条
+  c.strokeStyle = "rgba(40,90,150,.55)"; c.lineWidth = 2;
+  c.setLineDash([7, 7]);
+  c.beginPath(); c.moveTo(CENTER_X, SHEET.top + 6); c.lineTo(CENTER_X, SHEET.bottom - 6); c.stroke(); // 中线
+  c.setLineDash([]);
+  line(c, SHEET.left, TEE_Y, SHEET.right, TEE_Y, "rgba(40,90,150,.7)", 2);       // 中心线 tee
+  line(c, SHEET.left, BACK_Y, SHEET.right, BACK_Y, "rgba(40,90,150,.7)", 2);     // 底线 back
+  line(c, SHEET.left, HOG_Y, SHEET.right, HOG_Y, "#d63a2a", 5);                  // 前掷线 hog
+  line(c, SHEET.left, 618, SHEET.right, 618, "rgba(214,58,42,.45)", 4);          // 近端前掷线
+  // 边线
+  c.strokeStyle = "rgba(30,80,140,.8)"; c.lineWidth = 3;
+  c.beginPath(); c.roundRect(SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 16); c.stroke();
+  // 出壶踏板 hack
+  c.fillStyle = "#33567f";
+  c.beginPath(); c.roundRect(CENTER_X - 26, START.y + 16, 52, 9, 4); c.fill();
+  // 文字标注
+  c.fillStyle = "rgba(35,80,135,.75)"; c.font = "600 12px sans-serif"; c.textAlign = "left";
+  c.fillText("底线", SHEET.left + 8, BACK_Y - 6);
+  c.fillText("前掷线 · 壶须完全越过", SHEET.left + 8, HOG_Y - 8);
+  c.fillText("大本营", HOUSE.x + 80, HOUSE.y + 4);
+  c.save();
+  c.translate(SHEET.right - 16, 470); c.rotate(Math.PI / 2);
+  c.textAlign = "center"; c.fillStyle = "rgba(35,80,135,.35)"; c.font = "800 22px sans-serif";
+  c.fillText("C U R L I N G", 0, 0); c.restore();
+  function line(c2, x1, y1, x2, y2, col, w) {
+    c2.strokeStyle = col; c2.lineWidth = w;
+    c2.beginPath(); c2.moveTo(x1, y1); c2.lineTo(x2, y2); c2.stroke();
+  }
+})();
+
+// ---------- 壶 ----------
+function makeStone(team) {
+  const r = rng(state.nextId * 7919);
+  const speckles = Array.from({ length: 26 }, () => ({
+    a: r() * Math.PI * 2, d: 3 + r() * (STONE_R - 5), s: 0.6 + r() * 1.3
+  }));
+  return {
+    id: state.nextId++, team, x: START.x, y: START.y, vx: 0, vy: 0,
+    spin: 0, rot: -Math.PI / 2, active: true, thrown: false, collided: false, speckles
+  };
+}
+const activeStones = () => state.stones.filter(s => s.active);
+const speedOf = s => Math.hypot(s.vx, s.vy);
+const powerToSpeed = p => 170 + (p / 100) * 210;                 // 15%→201, 36%→246, 90%→359
+const speedToPower = v => clamp(((v - 170) / 210) * 100, 15, 90);
+
+// ---------- 物理 ----------
+function stepPhysics(dt) {
+  const sub = 4, h = dt / sub;
+  for (let k = 0; k < sub; k++) {
+    for (const s of state.stones) {
+      if (!s.active) continue;
+      const sp = speedOf(s);
+      if (sp <= 0) continue;
+      const isMoving = state.movingStone === s;
+      const sweepingNow = isMoving && state.sweeping;
+      const friction = FRICTION * (sweepingNow ? 0.52 : 1);
+      // 旋转侧向加速度（垂直于速度方向，擦冰时减弱）
+      if (s.spin !== 0) {
+        const curlA = CURL_ACCEL * s.spin * (sweepingNow ? 0.35 : 1);
+        s.vx += (-s.vy / sp) * curlA * h;
+        s.vy += (s.vx / sp) * curlA * h;
+      }
+      // 摩擦减速
+      const ns = Math.max(0, sp - friction * h);
+      if (ns === 0) { s.vx = 0; s.vy = 0; }
+      else { s.vx *= ns / sp; s.vy *= ns / sp; }
+      s.x += s.vx * h; s.y += s.vy * h;
+      s.rot += s.spin * ns * 0.012 * h * 8;
+      // 出界：边线 / 底线（中心越过即出局）
+      if (s.x < SHEET.left - 2 || s.x > SHEET.right + 2 || s.y < BACK_Y - STONE_R) {
+        s.active = false; s.vx = 0; s.vy = 0;
+      }
+    }
+    collide();
+  }
+}
+
+function collide() {
+  const list = activeStones();
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d2 = dx * dx + dy * dy, min = STONE_R * 2;
+      if (d2 >= min * min || d2 === 0) continue;
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      // 位置分离
+      const overlap = (min - d) / 2;
+      a.x -= nx * overlap; a.y -= ny * overlap;
+      b.x += nx * overlap; b.y += ny * overlap;
+      // 等质量弹性碰撞：交换法向速度分量（带恢复系数）
+      const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+      const vn = rvx * nx + rvy * ny;
+      if (vn < 0) {
+        const impulse = -(1 + RESTITUTION) / 2 * vn;
+        a.vx -= impulse * nx; a.vy -= impulse * ny;
+        b.vx += impulse * nx; b.vy += impulse * ny;
+        a.collided = b.collided = true;
+        // 被撞壶继承少量旋转
+        if (speedOf(a) > speedOf(b)) b.spin = a.spin * 0.5; else a.spin = b.spin * 0.5;
+        sndHit(Math.abs(vn));
+        spawnParticles((a.x + b.x) / 2, (a.y + b.y) / 2, 8, "rgba(255,255,255,.9)");
+      }
+    }
+  }
+}
+
+const allStopped = () => state.stones.every(s => !s.active || speedOf(s) < 0.5);
+
+// 预测轨迹（忽略碰撞，用于瞄准虚线）
+function predictPath(angle, power, curl) {
+  let x = START.x, y = START.y;
+  let vx = Math.cos(angle) * powerToSpeed(power);
+  let vy = Math.sin(angle) * powerToSpeed(power);
+  const pts = [], h = 0.045;
+  for (let t = 0; t < 8; t += h) {
+    const sp = Math.hypot(vx, vy);
+    if (sp < 2) break;
+    if (curl !== 0) {
+      vx += (-vy / sp) * CURL_ACCEL * curl * h;
+      vy += (vx / sp) * CURL_ACCEL * curl * h;
+    }
+    const ns = Math.max(0, sp - FRICTION * h);
+    vx *= ns / sp; vy *= ns / sp;
+    x += vx * h; y += vy * h;
+    pts.push({ x, y });
+    if (x < SHEET.left || x > SHEET.right || y < BACK_Y - STONE_R) break;
+  }
+  return pts;
+}
+
+// ---------- 粒子（冰屑） ----------
+const particles = [];
+function spawnParticles(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * 70;
+    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.45, color });
+  }
+}
+function stepParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+// ---------- 计分 ----------
+function scoreEnd() {
+  const inHouse = activeStones()
+    .map(s => ({ s, d: dist(s, HOUSE) }))
+    .filter(o => o.d <= HOUSE.r + STONE_R)         // 壶身触及大本营即算在营内
+    .sort((a, b) => a.d - b.d);
+  if (!inHouse.length) return { team: null, points: 0, best: null };
+  const winner = inHouse[0].s.team;
+  const oppBest = inHouse.find(o => o.s.team !== winner);
+  const limit = oppBest ? oppBest.d : Infinity;
+  const points = inHouse.filter(o => o.s.team === winner && o.d < limit).length;
+  return { team: winner, points, best: inHouse[0].s };
+}
+
+// ---------- AI ----------
+function planAI() {
+  const mine = activeStones().filter(s => s.team === "yellow");
+  const opp = activeStones().filter(s => s.team === "red")
+    .map(s => ({ s, d: dist(s, HOUSE) })).sort((a, b) => a.d - b.d);
+  const myBest = mine.map(s => dist(s, HOUSE)).sort((a, b) => a - b)[0];
+  let target, factor, label;
+  const oppInHouse = opp.find(o => o.d <= HOUSE.r + STONE_R);
+  if (oppInHouse && (myBest === undefined || oppInHouse.d < myBest) && Math.random() < 0.8) {
+    target = { x: oppInHouse.s.x, y: oppInHouse.s.y }; factor = 1.38; label = "击打你的壶";
+  } else if (opp.length && state.throwIndex < 6 && Math.random() < 0.45) {
+    target = { x: CENTER_X + (Math.random() * 70 - 35), y: 268 + Math.random() * 30 };
+    factor = 1.0; label = "放守卫壶";
+  } else {
+    target = { x: HOUSE.x + (Math.random() * 36 - 18), y: HOUSE.y + (Math.random() * 30 - 15) };
+    factor = 1.0; label = "投向大本营";
+  }
+  const d = Math.hypot(target.x - START.x, target.y - START.y);
+  const v = Math.sqrt(2 * FRICTION * d) * factor;
+  const curl = [ -1, 0, 0, 1 ][Math.floor(Math.random() * 4)];
+  // 预估 curl 横移并反向补偿瞄准角，再加随机误差
+  const travel = v / FRICTION;
+  const drift = 0.5 * CURL_ACCEL * Math.abs(curl) * travel * travel * 0.55;
+  let angle = Math.atan2(target.y - START.y, target.x - START.x);
+  angle += (curl * drift) / d;                     // 向 curl 反方向预瞄
+  angle += (Math.random() - 0.5) * 0.022;          // 角度误差
+  const power = clamp(speedToPower(v) + (Math.random() - 0.5) * 5, 15, 90);
+  return { angle, power, curl, label };
+}
+
+// ---------- 流程 ----------
+function stonesLeft(team) {
+  const thrown = state.stones.filter(s => s.team === team && s.thrown).length;
+  return STONES_PER_TEAM - thrown;
+}
+
+function refreshUI() {
+  $("scoreRed").textContent = state.scores.red;
+  $("scoreYellow").textContent = state.scores.yellow;
+  $("endInfo").textContent = "第 " + state.end + " / " + state.totalEnds + " 局";
+  const hammer = other(state.firstThrower);
+  $("turnInfo").textContent =
+    state.phase === "gameOver" ? "比赛结束" :
+    "本局第 " + Math.min(state.throwIndex + 1, 16) + " / 16 壶 · 后手 " + TEAMS[hammer].name;
+  $("stonesRed").textContent = "●".repeat(stonesLeft("red")) + "○".repeat(STONES_PER_TEAM - stonesLeft("red"));
+  $("stonesYellow").textContent = "●".repeat(stonesLeft("yellow")) + "○".repeat(STONES_PER_TEAM - stonesLeft("yellow"));
+  $("teamRed").classList.toggle("active", state.currentTeam === "red" && state.phase !== "gameOver");
+  $("teamYellow").classList.toggle("active", state.currentTeam === "yellow" && state.phase !== "gameOver");
+  throwBtn.disabled = state.phase !== "aim";
+  sweepBtn.disabled = !(state.phase === "sliding" && state.movingStone && state.movingStone.team === "red");
+  powerVal.textContent = Math.round(state.aimPower);
+  if (document.activeElement !== powerInput) powerInput.value = Math.round(state.aimPower);
+  document.querySelectorAll("#curlSeg button").forEach(b =>
+    b.classList.toggle("on", Number(b.dataset.curl) === state.curl));
+}
+
+function startEnd() {
+  state.stones = [];
+  state.throwIndex = 0;
+  state.currentTeam = state.firstThrower;
+  state.movingStone = null;
+  state.sweeping = false;
+  beginTurn();
+}
+
+function beginTurn() {
+  state.currentTeam = state.throwIndex % 2 === 0 ? state.firstThrower : other(state.firstThrower);
+  if (state.currentTeam === "red") {
+    state.phase = "aim";
+    state.aimAngle = -Math.PI / 2; state.aimPower = 36; state.curl = 0;
+    setMsg("轮到你投壶（红队第 " + (STONES_PER_TEAM - stonesLeft("red") + 1) + " 壶）：拖动瞄准，选旋转，点「投壶」。");
+  } else {
+    state.phase = "aiAim";
+    state.aiPlan = planAI();
+    setMsg("AI（黄队）准备投壶：" + state.aiPlan.label + "…");
+    setTimeout(() => {
+      if (state.phase !== "aiAim") return;
+      throwStone("yellow", state.aiPlan.angle, state.aiPlan.power, state.aiPlan.curl);
+    }, 950);
+  }
+  refreshUI();
+}
+
+function throwStone(team, angle, power, curl) {
+  // 自由防守区：记录投壶前对方守卫壶（前 5 壶）
+  state.snapshot = state.stones.map(s => ({ s, x: s.x, y: s.y, active: s.active }));
+  state.fgzGuards = state.throwIndex < 5
+    ? activeStones().filter(s => s.team !== team && s.y < HOG_Y && s.y > TEE_Y && dist(s, HOUSE) > HOUSE.r)
+    : [];
+  const stone = makeStone(team);
+  stone.thrown = true;
+  stone.spin = curl;
+  stone.vx = Math.cos(angle) * powerToSpeed(power);
+  stone.vy = Math.sin(angle) * powerToSpeed(power);
+  state.stones.push(stone);
+  state.movingStone = stone;
+  state.phase = "sliding";
+  state.sweeping = false;
+  sndThrow();
+  setMsg(team === "red" ? "壶滑出去了！按住冰面或擦冰按钮擦冰，可延长滑行。" : "AI 的壶滑行中…");
+  refreshUI();
+}
+
+function settleThrow() {
+  const stone = state.movingStone;
+  state.sweeping = false;
+  // 前掷线规则：未碰撞且停在前掷线以内 → 移除
+  if (stone && stone.active && !stone.collided && stone.y > HOG_Y) {
+    stone.active = false;
+    setMsg("壶未越过前掷线，被移除。");
+  }
+  // 自由防守区规则：守卫壶被击出 → 恢复原位，投出壶移除
+  const violated = state.fgzGuards.some(g => !g.active);
+  if (violated && state.snapshot) {
+    for (const rec of state.snapshot) { rec.s.x = rec.x; rec.s.y = rec.y; rec.s.active = rec.active; rec.s.vx = 0; rec.s.vy = 0; }
+    if (stone) stone.active = false;
+    setMsg("自由防守区保护：守卫壶被击出，已恢复原位，本壶移除。");
+  }
+  state.movingStone = null;
+  state.throwIndex++;
+  if (state.throwIndex >= STONES_PER_TEAM * 2) { finishEnd(); return; }
+  beginTurn();
+}
+
+function finishEnd() {
+  const { team, points } = scoreEnd();
+  state.phase = "endDone";
+  if (team) {
+    state.scores[team] += points;
+    // 得分方下一局先手（对方后手）；空局后手不变
+    state.firstThrower = team;
+    sndScore();
+    setMsg("第 " + state.end + " 局结束：" + TEAMS[team].name + " 得 " + points + " 分！总分 红 " +
+      state.scores.red + " : " + state.scores.yellow + " 黄。");
+  } else {
+    setMsg("第 " + state.end + " 局为空局（大本营内无壶），双方不得分。总分 红 " +
+      state.scores.red + " : " + state.scores.yellow + " 黄。");
+  }
+  refreshUI();
+  setTimeout(() => {
+    if (state.phase !== "endDone") return;
+    if (state.end >= state.totalEnds) {
+      if (state.scores.red === state.scores.yellow) {
+        state.totalEnds++; state.end++;
+        setMsg("总分打平！加赛第 " + state.end + " 局决胜负。");
+        startEnd();
+      } else {
+        state.phase = "gameOver";
+        const win = state.scores.red > state.scores.yellow ? "🏆 你赢了！" : "AI 获胜，再接再厉！";
+        setMsg("比赛结束：" + win + " 最终比分 红 " + state.scores.red + " : " + state.scores.yellow + " 黄。点「重新开始」再来一局。");
+        sndScore(); refreshUI();
+      }
+    } else {
+      state.end++;
+      startEnd();
+    }
+  }, 2600);
+}
+
+function restart() {
+  state.totalEnds = Number($("endsSel").value) || 4;
+  state.scores = { red: 0, yellow: 0 };
+  state.end = 1;
+  state.firstThrower = "red";
+  setMsg("新比赛开始！共 " + state.totalEnds + " 局，每局每队 8 壶。");
+  startEnd();
+}
+
+// ---------- 渲染 ----------
+function drawStone(s) {
+  // 阴影
+  ctx.fillStyle = "rgba(20,50,90,.28)";
+  ctx.beginPath(); ctx.ellipse(s.x + 3, s.y + 5, STONE_R, STONE_R * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+  // 壶身（花岗岩）
+  const g = ctx.createRadialGradient(s.x - 5, s.y - 6, 2, s.x, s.y, STONE_R + 2);
+  g.addColorStop(0, "#f2f5f7"); g.addColorStop(0.55, "#c3ccd4"); g.addColorStop(1, "#7e8b96");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(s.x, s.y, STONE_R, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(40,55,70,.55)"; ctx.lineWidth = 1.2; ctx.stroke();
+  // 斑点
+  ctx.fillStyle = "rgba(70,85,100,.5)";
+  for (const p of s.speckles) {
+    ctx.beginPath();
+    ctx.arc(s.x + Math.cos(p.a) * p.d, s.y + Math.sin(p.a) * p.d, p.s, 0, Math.PI * 2); ctx.fill();
+  }
+  // 中圈与手柄
+  const team = TEAMS[s.team];
+  ctx.fillStyle = team.color;
+  ctx.beginPath(); ctx.arc(s.x, s.y, 8.6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = team.dark; ctx.lineWidth = 1; ctx.stroke();
+  ctx.save();
+  ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+  ctx.fillStyle = team.dark;
+  ctx.beginPath(); ctx.roundRect(-8, -2.6, 16, 5.2, 2.6); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.beginPath(); ctx.roundRect(-8, -2.6, 16, 2, 1); ctx.fill();
+  ctx.restore();
+}
+
+function drawAim(angle, power, curl, color) {
+  const pts = predictPath(angle, power, curl);
+  ctx.save();
+  ctx.fillStyle = color;
+  pts.forEach((p, i) => {
+    if (i % 3 !== 0) return;
+    ctx.globalAlpha = 0.85 - (i / Math.max(pts.length, 1)) * 0.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  if (pts.length) {
+    const end = pts[pts.length - 1];
+    ctx.strokeStyle = color; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(end.x - 7, end.y - 7); ctx.lineTo(end.x + 7, end.y + 7);
+    ctx.moveTo(end.x + 7, end.y - 7); ctx.lineTo(end.x - 7, end.y + 7);
+    ctx.stroke();
+    // 预计停点画一个虚线壶影
+    ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.55;
+    ctx.beginPath(); ctx.arc(end.x, end.y, STONE_R, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  // 出壶箭头
+  const len = 46 + power * 1.15;
+  const ex = START.x + Math.cos(angle) * len, ey = START.y + Math.sin(angle) * len;
+  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(START.x, START.y - STONE_R - 4); ctx.lineTo(ex, ey); ctx.stroke();
+  const ah = 11;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(ex + Math.cos(angle) * ah, ey + Math.sin(angle) * ah);
+  ctx.lineTo(ex + Math.cos(angle + 2.5) * ah, ey + Math.sin(angle + 2.5) * ah);
+  ctx.lineTo(ex + Math.cos(angle - 2.5) * ah, ey + Math.sin(angle - 2.5) * ah);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawSweepBroom(s, t) {
+  const sp = speedOf(s); if (sp < 5) return;
+  const nx = s.vx / sp, ny = s.vy / sp;
+  const wob = Math.sin(t * 42) * 13;
+  const bx = s.x + nx * (STONE_R + 12) + -ny * wob;
+  const by = s.y + ny * (STONE_R + 12) + nx * wob;
+  ctx.save();
+  ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - nx * 34 + 14, by - ny * 34 - 22); ctx.stroke();
+  ctx.fillStyle = "#e8b13c";
+  ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(ny, nx) + Math.PI / 2);
+  ctx.beginPath(); ctx.roundRect(-15, -4, 30, 8, 3); ctx.fill(); ctx.restore();
+  ctx.restore();
+  if (Math.random() < 0.65) spawnParticles(bx, by, 2, "rgba(255,255,255,.85)");
+}
+
+let lastTime = performance.now();
+function frame(now) {
+  const dt = clamp((now - lastTime) / 1000, 0, 0.033);
+  lastTime = now;
+  if (state.phase === "sliding") {
+    // AI 自动擦冰（投向大本营时前半程）
+    if (state.movingStone && state.movingStone.team === "yellow") {
+      state.sweeping = speedOf(state.movingStone) > 90 && state.movingStone.y > 330;
+    }
+    stepPhysics(dt);
+    if (allStopped()) settleThrow();
+  }
+  stepParticles(dt);
+
+  // ---- 绘制 ----
+  ctx.drawImage(iceCanvas, 0, 0);
+  // 当前最接近圆心的壶高亮
+  if (state.phase !== "sliding") {
+    const { best } = scoreEnd();
+    if (best) {
+      const pulse = 3 + Math.sin(now / 220) * 1.6;
+      ctx.strokeStyle = "rgba(61,220,132,.95)"; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(best.x, best.y, STONE_R + pulse, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  // 瞄准预览
+  if (state.phase === "aim") {
+    const ghost = makeStonePreview();
+    drawAim(state.aimAngle, state.aimPower, state.curl, "rgba(20,130,190,.95)");
+    drawStone(ghost);
+  } else if (state.phase === "aiAim" && state.aiPlan) {
+    drawAim(state.aiPlan.angle, state.aiPlan.power, state.aiPlan.curl, "rgba(200,140,0,.9)");
+    const ghost = makeStonePreview(); ghost.team = "yellow";
+    drawStone(ghost);
+  }
+  for (const s of activeStones()) drawStone(s);
+  if (state.phase === "sliding" && state.sweeping && state.movingStone && state.movingStone.active) {
+    drawSweepBroom(state.movingStone, now / 1000);
+  }
+  for (const p of particles) {
+    ctx.globalAlpha = clamp(p.life / 0.45, 0, 1);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+// 瞄准时的待投壶（固定斑点，避免每帧闪烁）
+const previewStone = (() => { const s = makeStone("red"); state.nextId--; return s; })();
+function makeStonePreview() {
+  previewStone.x = START.x; previewStone.y = START.y;
+  previewStone.rot = state.phase === "aiAim" ? -Math.PI / 2 : state.aimAngle;
+  previewStone.team = state.currentTeam;
+  return previewStone;
+}
+
+// ---------- 输入 ----------
+function canvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.touches ? e.touches[0].clientX : e.clientX);
+  const cy = (e.touches ? e.touches[0].clientY : e.clientY);
+  return { x: (cx - rect.left) / rect.width * W, y: (cy - rect.top) / rect.height * H };
+}
+let dragStart = null;
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  if (state.phase === "aim") dragStart = canvasPos(e);
+  else if (state.phase === "sliding" && state.movingStone && state.movingStone.team === "red") {
+    state.sweeping = true; sweepBtn.classList.add("sweeping");
+  }
+});
+canvas.addEventListener("pointermove", e => {
+  if (!dragStart || state.phase !== "aim") return;
+  const p = canvasPos(e);
+  const dx = p.x - dragStart.x, dy = p.y - dragStart.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 8) return;
+  // 拖动方向即出壶方向；限制在正上方 ±28° 内
+  let angle = Math.atan2(dy, dx);
+  const up = -Math.PI / 2, maxOff = 28 * Math.PI / 180;
+  let off = angle - up;
+  while (off > Math.PI) off -= Math.PI * 2;
+  while (off < -Math.PI) off += Math.PI * 2;
+  angle = up + clamp(off, -maxOff, maxOff);
+  state.aimAngle = angle;
+  state.aimPower = clamp(15 + (len - 30) / 230 * 75, 15, 90);
+  refreshUI();
+});
+function endPointer() {
+  dragStart = null;
+  if (state.phase === "sliding") { state.sweeping = false; sweepBtn.classList.remove("sweeping"); }
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+
+document.querySelectorAll("#curlSeg button").forEach(b => {
+  b.addEventListener("click", () => { state.curl = Number(b.dataset.curl); refreshUI(); });
+});
+powerInput.addEventListener("input", () => { state.aimPower = Number(powerInput.value); refreshUI(); });
+throwBtn.addEventListener("click", () => {
+  if (state.phase === "aim") throwStone("red", state.aimAngle, state.aimPower, state.curl);
+});
+sweepBtn.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (state.phase === "sliding") { state.sweeping = true; sweepBtn.classList.add("sweeping"); }
+});
+["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
+  sweepBtn.addEventListener(ev, () => { state.sweeping = false; sweepBtn.classList.remove("sweeping"); }));
+$("restartBtn").addEventListener("click", restart);
+$("endsSel").addEventListener("change", restart);
+$("soundBtn").addEventListener("click", e => {
+  state.sound = !state.sound;
+  e.target.textContent = state.sound ? "🔊 音效开" : "🔇 音效关";
+});
+window.addEventListener("keydown", e => {
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (state.phase === "aim") throwStone("red", state.aimAngle, state.aimPower, state.curl);
+  } else if (e.key === "ArrowLeft" && state.phase === "aim") {
+    state.aimAngle = clamp(state.aimAngle - 0.008, -Math.PI / 2 - 0.49, -Math.PI / 2 + 0.49);
+  } else if (e.key === "ArrowRight" && state.phase === "aim") {
+    state.aimAngle = clamp(state.aimAngle + 0.008, -Math.PI / 2 - 0.49, -Math.PI / 2 + 0.49);
+  } else if (e.key === "ArrowUp" && state.phase === "aim") {
+    state.aimPower = clamp(state.aimPower + 1, 15, 90); refreshUI();
+  } else if (e.key === "ArrowDown" && state.phase === "aim") {
+    state.aimPower = clamp(state.aimPower - 1, 15, 90); refreshUI();
+  } else if ((e.key === "s" || e.key === "S") && state.phase === "sliding") {
+    state.sweeping = true; sweepBtn.classList.add("sweeping");
+  }
+});
+window.addEventListener("keyup", e => {
+  if (e.key === "s" || e.key === "S") { state.sweeping = false; sweepBtn.classList.remove("sweeping"); }
+});
+
+// ---------- 启动 ----------
+restart();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
